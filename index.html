@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TaxDome · Internal Comms Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+:root {
+  --bg:       #F4F6FB;
+  --surface:  #FFFFFF;
+  --border:   #E2E8F0;
+  --text:     #0F172A;
+  --muted:    #64748B;
+  --accent:   #1A3FD0;
+  --accent-l: #EEF2FF;
+
+  /* Content type palette — TaxDome-aligned pastels */
+  --people-fill:    #DBEAFE; --people-stroke:    #3B82F6; --people-text:    #1D4ED8;
+  --part-fill:      #D1FAE5; --part-stroke:      #10B981; --part-text:      #065F46;
+  --strat-fill:     #EDE9FE; --strat-stroke:     #8B5CF6; --strat-text:     #5B21B6;
+  --event-fill:     #FEF3C7; --event-stroke:     #F59E0B; --event-text:     #92400E;
+  --oper-fill:      #F1F5F9; --oper-stroke:      #94A3B8; --oper-text:      #475569;
+  --know-fill:      #E0F2FE; --know-stroke:      #38BDF8; --know-text:      #0369A1;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5}
+
+/* Header */
+.hdr{background:var(--surface);border-bottom:1px solid var(--border);padding:16px 40px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.hdr-left{display:flex;align-items:center;gap:12px}
+.hdr-logo{width:34px;height:34px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center}
+.hdr-logo svg{width:18px;height:18px;fill:none;stroke:white;stroke-width:2}
+.hdr-title{font-size:15px;font-weight:700;color:var(--text)}
+.hdr-sub{font-size:12px;color:var(--muted)}
+.hdr-pill{background:var(--accent-l);color:var(--accent);font-size:11px;font-weight:700;padding:5px 12px;border-radius:20px}
+
+/* Nav */
+.nav{background:var(--surface);border-bottom:1px solid var(--border);padding:0 40px;display:flex;gap:0;overflow-x:auto}
+.nav-tab{padding:13px 18px;font-size:13px;font-weight:500;color:var(--muted);cursor:pointer;border-bottom:2.5px solid transparent;transition:all .15s;white-space:nowrap;user-select:none}
+.nav-tab:hover{color:var(--text)}
+.nav-tab.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+
+/* Layout */
+.main{padding:28px 40px;max-width:1160px;margin:0 auto}
+.sec{display:none}.sec.active{display:block}
+
+/* Grids */
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px}
+.g2{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:20px}
+.g21{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:20px}
+
+/* Cards */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px}
+.card-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:14px}
+
+/* KPI */
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px 22px}
+.kpi-v{font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1;margin-bottom:4px}
+.kpi-l{font-size:12px;color:var(--muted)}
+.kpi-s{font-size:11px;color:var(--muted);margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
+.blue{color:var(--accent)}
+
+/* Insight boxes */
+.note{border-radius:8px;padding:12px 16px;font-size:13px;line-height:1.65;margin-bottom:16px}
+.note-blue{background:var(--accent-l);border-left:3px solid var(--accent);color:#1e3a8a}
+.note-amber{background:#FFFBEB;border-left:3px solid #F59E0B;color:#92400E}
+.note-green{background:#ECFDF5;border-left:3px solid #10B981;color:#065F46}
+.note strong{font-weight:700}
+
+/* Section header */
+.sh{margin-bottom:20px}
+.sh h2{font-size:17px;font-weight:700}
+.sh p{font-size:13px;color:var(--muted);margin-top:3px}
+
+/* Tags */
+.tag{display:inline-flex;align-items:center;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:600;gap:4px}
+.tag-people      {background:var(--people-fill);color:var(--people-text)}
+.tag-participation{background:var(--part-fill);color:var(--part-text)}
+.tag-strategic   {background:var(--strat-fill);color:var(--strat-text)}
+.tag-event       {background:var(--event-fill);color:var(--event-text)}
+.tag-operational {background:var(--oper-fill);color:var(--oper-text)}
+.tag-knowledge_share{background:var(--know-fill);color:var(--know-text)}
+
+/* Tables */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding:8px 12px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);border-bottom:1px solid var(--border)}
+td{padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--bg)}
+
+/* ER bar */
+.erb{display:flex;align-items:center;gap:8px}
+.erb-b{height:6px;border-radius:3px;flex-shrink:0;min-width:4px}
+.erb-v{font-size:13px;font-weight:600;white-space:nowrap}
+
+/* Comparison bars */
+.cmp-wrap{display:flex;flex-direction:column;gap:14px}
+.cmp-row{display:flex;align-items:flex-start;gap:10px}
+.cmp-lbl{width:120px;flex-shrink:0;padding-top:2px}
+.cmp-bars{flex:1;display:flex;flex-direction:column;gap:5px}
+.cmp-bar-r{display:flex;align-items:center;gap:7px}
+.cmp-fill{height:8px;border-radius:4px;transition:width .4s}
+.cmp-val{font-size:11px;font-weight:600;white-space:nowrap}
+.cmp-n{font-size:10px;color:var(--muted);font-weight:400}
+
+/* Month tiles */
+.m3{display:flex;gap:12px;margin-bottom:14px}
+.mtile{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px 16px;flex:1;text-align:center}
+.mtile .mv{font-size:22px;font-weight:800;color:var(--text)}
+.mtile .ml{font-size:11px;color:var(--muted);margin-top:2px}
+
+/* Post highlight cards */
+.ph-grid{display:flex;flex-direction:column;gap:10px}
+.ph-card{border:1px solid var(--border);border-radius:10px;padding:14px 16px;background:var(--surface);display:flex;gap:14px;align-items:flex-start}
+.ph-er{min-width:52px;text-align:center}
+.ph-er .erv{font-size:18px;font-weight:800;line-height:1}
+.ph-er .erl{font-size:10px;color:var(--muted);margin-top:1px}
+.ph-body{flex:1}
+.ph-preview{font-size:13px;font-weight:500;color:var(--text);margin-bottom:6px;line-height:1.4}
+.ph-meta{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.ph-meta span{font-size:11px;color:var(--muted)}
+.ph-badge{display:inline-flex;align-items:center;gap:3px;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:2px 7px;font-size:11px;color:var(--muted)}
+
+/* CT type filter for highlights */
+.ct-filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.ctf{padding:6px 14px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;border:1.5px solid transparent;transition:all .15s}
+.ctf.active{border-color:currentColor}
+
+/* Chart */
+.cwrap{position:relative}.cwrap canvas{max-height:260px}
+.cwrap-t canvas{max-height:320px}
+
+/* Legend */
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.legend-item{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.legend-dot{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+
+@media(max-width:768px){
+  .g4,.g3{grid-template-columns:1fr 1fr}
+  .g2,.g21{grid-template-columns:1fr}
+  .main,.hdr,.nav{padding-left:16px;padding-right:16px}
+}
+</style>
+</head>
+<body>
+
+<header class="hdr">
+  <div class="hdr-left">
+    <div class="hdr-logo">
+      <svg viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7h18M3 12h18M3 17h18"/></svg>
+    </div>
+    <div>
+      <div class="hdr-title">Internal Comms Analytics</div>
+      <div class="hdr-sub">TaxDome · March – May 2026</div>
+    </div>
+  </div>
+  <div class="hdr-pill">270 posts · 5 channels · 3 months</div>
+</header>
+
+<nav class="nav">
+  <div class="nav-tab active" onclick="showTab('overview',this)">Overview</div>
+  <div class="nav-tab" onclick="showTab('channels',this)">Channels</div>
+  <div class="nav-tab" onclick="showTab('content',this)">Content Types</div>
+  <div class="nav-tab" onclick="showTab('format',this)">Format Impact</div>
+  <div class="nav-tab" onclick="showTab('highlights',this)">Post Highlights</div>
+  <div class="nav-tab" onclick="showTab('trend',this)">Trend</div>
+</nav>
+
+<main class="main">
+
+<!-- ══ OVERVIEW ══ -->
+<div id="overview" class="sec active">
+  <div class="sh"><h2>Overview</h2><p>Key metrics across all channels · March – May 2026 · proposals excluded</p></div>
+
+  <div class="g4">
+    <div class="kpi"><div class="kpi-v">270</div><div class="kpi-l">Total posts</div><div class="kpi-s">5 channels · 3 months</div></div>
+    <div class="kpi"><div class="kpi-v blue">6.83%</div><div class="kpi-l">Avg engagement rate</div><div class="kpi-s">(reactions + comments) / subscribers</div></div>
+    <div class="kpi"><div class="kpi-v">6,777</div><div class="kpi-l">Total reactions</div><div class="kpi-s">Avg 25.1 per post</div></div>
+    <div class="kpi"><div class="kpi-v">944</div><div class="kpi-l">Total comments</div><div class="kpi-s">Avg 3.5 per post</div></div>
+  </div>
+
+  <div class="g2">
+    <div class="card">
+      <div class="card-title">Engagement Rate by Month</div>
+      <div class="m3">
+        <div class="mtile"><div class="mv">9.62%</div><div class="ml">March</div></div>
+        <div class="mtile"><div class="mv">5.22%</div><div class="ml">April</div></div>
+        <div class="mtile"><div class="mv">6.60%</div><div class="ml">May</div></div>
+      </div>
+      <div class="note note-amber">April had 119 posts — 58% more than March. High volume dilutes the average ER. The dip is structural, not a quality signal.</div>
+      <div class="cwrap"><canvas id="ch-monthly"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Content Type Mix · All Channels</div>
+      <div class="cwrap"><canvas id="ch-donut"></canvas></div>
+      <div class="legend" style="margin-top:14px">
+        <span class="tag tag-knowledge_share">knowledge_share · 148</span>
+        <span class="tag tag-people">people · 58</span>
+        <span class="tag tag-operational">operational · 28</span>
+        <span class="tag tag-event">event · 18</span>
+        <span class="tag tag-participation">participation · 13</span>
+        <span class="tag tag-strategic">strategic · 5</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Engagement Rate by Channel</div>
+    <table>
+      <thead><tr><th>Channel</th><th>Posts</th><th>Subscribers</th><th>Avg ER</th><th>Avg Reactions</th><th>Avg Comments</th></tr></thead>
+      <tbody id="ch-table"></tbody>
+    </table>
+    <div class="note note-blue" style="margin-top:14px;margin-bottom:0">
+      <strong>#ai-hub-lab note:</strong> Lowest ER (3.04%) but 55% of all posts. Expected for a high-volume organic channel. Low ER is a structural characteristic of async knowledge sharing, not a performance issue. Comment volume (3.5 avg) is higher than #general, indicating active discussion.
+    </div>
+  </div>
+</div>
+
+<!-- ══ CHANNELS ══ -->
+<div id="channels" class="sec">
+  <div class="sh"><h2>Channels</h2><p>Content mix and engagement breakdown per channel</p></div>
+  <div class="g2">
+    <div class="card">
+      <div class="card-title">Content Mix by Channel</div>
+      <div class="cwrap-t"><canvas id="ch-mix"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Posts per Month by Channel</div>
+      <div class="cwrap-t"><canvas id="ch-monthposts"></canvas></div>
+    </div>
+  </div>
+  <div class="g2">
+    <div class="card">
+      <div class="card-title">#taxdome-snapshot</div>
+      <div class="note note-green" style="margin-bottom:12px">100% people content. Birthdays, anniversaries, onboarding, farewell letters. Highest ER at 13.99% — emotional content drives reactions consistently.</div>
+      <table>
+        <tr><td style="color:var(--muted)">Posts (3 months)</td><td><strong>52</strong></td></tr>
+        <tr><td style="color:var(--muted)">Avg ER</td><td><strong>13.99%</strong></td></tr>
+        <tr><td style="color:var(--muted)">Avg reactions/post</td><td><strong>55.4</strong></td></tr>
+        <tr><td style="color:var(--muted)">Content</td><td><span class="tag tag-people">people · 100%</span></td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-title">#general</div>
+      <div class="note note-blue" style="margin-bottom:12px">Most diverse mix: events, participation, strategic. Second highest ER at 11.94%. Strategic and participation posts here get the strongest responses.</div>
+      <table>
+        <tr><td style="color:var(--muted)">Posts (3 months)</td><td><strong>30</strong></td></tr>
+        <tr><td style="color:var(--muted)">Avg ER</td><td><strong>11.94%</strong></td></tr>
+        <tr><td style="color:var(--muted)">Avg reactions/post</td><td><strong>50.2</strong></td></tr>
+        <tr><td style="color:var(--muted)">Top types</td><td><span class="tag tag-event">event · 12</span> <span class="tag tag-participation">participation · 10</span></td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="g2">
+    <div class="card">
+      <div class="card-title">#taxdome-updates</div>
+      <div class="note note-amber" style="margin-bottom:12px">Mostly operational (payroll, processes, HR). ER 9.43% is healthy for this content type. Compensation-related posts consistently outperform.</div>
+      <table>
+        <tr><td style="color:var(--muted)">Posts (3 months)</td><td><strong>27</strong></td></tr>
+        <tr><td style="color:var(--muted)">Avg ER</td><td><strong>9.43%</strong></td></tr>
+        <tr><td style="color:var(--muted)">Top type</td><td><span class="tag tag-operational">operational · 20</span></td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-title">#ai-hub-lab</div>
+      <div class="note note-blue" style="margin-bottom:12px">Organic async community. 55% of all posts, 3.04% ER. Comment volume (3.5 avg) exceeds #general (2.2) — people discuss rather than react. Healthy signal for a knowledge channel.</div>
+      <table>
+        <tr><td style="color:var(--muted)">Posts (3 months)</td><td><strong>147</strong></td></tr>
+        <tr><td style="color:var(--muted)">Avg ER</td><td><strong>3.04%</strong></td></tr>
+        <tr><td style="color:var(--muted)">Avg comments/post</td><td><strong>3.5</strong></td></tr>
+        <tr><td style="color:var(--muted)">Top type</td><td><span class="tag tag-knowledge_share">knowledge_share · 138</span></td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ══ CONTENT TYPES ══ -->
+<div id="content" class="sec">
+  <div class="sh"><h2>Content Types</h2><p>Engagement benchmark per content type · avg vs median · n=270</p></div>
+  <div class="note note-blue">
+    <strong>Avg vs Median:</strong> When they diverge significantly, outliers are pulling the average. Example: participation avg=15.80% but median=7.52% — a few viral surveys inflate the average. Median reflects the "typical" post.
+  </div>
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-title">Avg Engagement Rate by Content Type</div>
+    <div class="cwrap-t"><canvas id="ch-ctbar"></canvas></div>
+  </div>
+  <div class="g3" id="ct-cards"></div>
+</div>
+
+<!-- ══ FORMAT IMPACT ══ -->
+<div id="format" class="sec">
+  <div class="sh"><h2>Format Impact</h2><p>Effect of banner and mention — measured within each content type</p></div>
+  <div class="note note-amber">
+    <strong>Methodological note:</strong> Banner and mention effects are always compared within the same content type. Farewell letters have no banners and high ER; HR digests have banners and lower ER. This reflects the content, not the format. Only within-type comparison is valid.
+  </div>
+  <div class="g2">
+    <div class="card">
+      <div class="card-title">Banner — with vs without</div>
+      <div class="legend" style="margin-bottom:14px">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div>With banner</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#CBD5E1"></div>Without banner</div>
+      </div>
+      <div class="cmp-wrap" id="banner-cmp"></div>
+      <div class="note note-blue" style="margin-top:14px;margin-bottom:0">
+        <strong>Only for event posts</strong> does banner show a positive signal (+1.85%). For all other types, banner reflects content formality rather than driving engagement. Recommendation: use banners for strategic and event posts; not necessary for knowledge_share or people content.
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Mention (@channel / @here / @user) — with vs without</div>
+      <div class="legend" style="margin-bottom:14px">
+        <div class="legend-item"><div class="legend-dot" style="background:#10B981"></div>With mention</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#CBD5E1"></div>Without mention</div>
+      </div>
+      <div class="cmp-wrap" id="mention-cmp"></div>
+      <div class="note note-green" style="margin-top:14px;margin-bottom:0">
+        <strong>Mentions work for participation only (+21%).</strong> Surveys and challenges with @channel get significantly more engagement. For people, operational, and knowledge_share posts, mentions add no value. Use selectively.
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">Format Recommendations by Content Type</div>
+    <table>
+      <thead><tr><th>Type</th><th>Banner</th><th>Mention</th><th>Rationale</th></tr></thead>
+      <tbody>
+        <tr><td><span class="tag tag-people">people</span></td><td>Optional</td><td>❌ Avoid</td><td>Emotional content performs without formatting signals. Mention feels impersonal here.</td></tr>
+        <tr><td><span class="tag tag-participation">participation</span></td><td>Optional</td><td>✅ @channel</td><td>Mention drives +21% ER on surveys and challenges. Use consistently for participation CTA.</td></tr>
+        <tr><td><span class="tag tag-strategic">strategic</span></td><td>✅ Recommended</td><td>✅ @channel</td><td>High-stakes content benefits from visual signalling and broad reach notification.</td></tr>
+        <tr><td><span class="tag tag-event">event</span></td><td>✅ Test more</td><td>Selective</td><td>Only type with positive banner signal (+1.85%). Grow the sample — currently n=2 with banner.</td></tr>
+        <tr><td><span class="tag tag-operational">operational</span></td><td>For key dates</td><td>Selective</td><td>PSU, compensation posts benefit from banner. Avoid @channel for routine payroll updates.</td></tr>
+        <tr><td><span class="tag tag-knowledge_share">knowledge_share</span></td><td>❌ Not needed</td><td>❌ Not needed</td><td>Organic content. Authenticity drives engagement — formatting signals don't move the needle.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ══ POST HIGHLIGHTS ══ -->
+<div id="highlights" class="sec">
+  <div class="sh"><h2>Post Highlights</h2><p>Top 3 posts by engagement rate · per content type · March – May 2026</p></div>
+  <div class="ct-filters" id="ct-filters"></div>
+  <div id="ph-content"></div>
+</div>
+
+<!-- ══ TREND ══ -->
+<div id="trend" class="sec">
+  <div class="sh"><h2>Trend</h2><p>Engagement rate dynamics March → April → May · by content type</p></div>
+  <div class="note note-amber">April volume spike (119 posts) naturally dilutes avg ER across all types. The dip is structural.</div>
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-title">ER Trend by Content Type</div>
+    <div class="cwrap-t"><canvas id="ch-trend"></canvas></div>
+  </div>
+  <div class="g3">
+    <div class="card">
+      <div class="card-title"><span class="tag tag-people" style="margin-bottom:8px;display:inline-flex">people</span></div>
+      <div class="m3"><div class="mtile"><div class="mv" style="font-size:18px;color:var(--people-text)">14.73%</div><div class="ml">March</div></div><div class="mtile"><div class="mv" style="font-size:18px;color:var(--people-text)">14.47%</div><div class="ml">April</div></div><div class="mtile"><div class="mv" style="font-size:18px;color:var(--people-text)">17.49%</div><div class="ml">May</div></div></div>
+      <p style="font-size:12px;color:var(--muted)">Stable and growing. Most reliable content type — consistently high regardless of volume or season.</p>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="tag tag-participation" style="margin-bottom:8px;display:inline-flex">participation</span></div>
+      <div class="m3"><div class="mtile"><div class="mv" style="font-size:18px;color:var(--part-text)">28.44%</div><div class="ml">March</div></div><div class="mtile"><div class="mv" style="font-size:18px;color:var(--part-text)">13.18%</div><div class="ml">April</div></div><div class="mtile"><div class="mv" style="font-size:18px;color:var(--part-text)">14.95%</div><div class="ml">May</div></div></div>
+      <p style="font-size:12px;color:var(--muted)">March spike from a single high-performing survey. April/May stabilised ~14–15%. This is a healthy baseline.</p>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="tag tag-knowledge_share" style="margin-bottom:8px;display:inline-flex">knowledge_share</span></div>
+      <div class="m3"><div class="mtile"><div class="mv" style="font-size:18px;color:var(--know-text)">3.22%</div><div class="ml">March</div></div><div class="mtile"><div class="mv" style="font-size:18px;color:var(--know-text)">2.90%</div><div class="ml">April</div></div><div class="mtile"><div class="mv" style="font-size:18px;color:var(--know-text)">3.56%</div><div class="ml">May</div></div></div>
+      <p style="font-size:12px;color:var(--muted)">Flat and stable around 3%. Expected for organic async content. Sustained drop below 2% would be a signal worth investigating.</p>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<script>
+// ── DATA ──
+const D = {
+  ct: ['people','participation','strategic','event','operational','knowledge_share'],
+  ctLabel: {people:'People',participation:'Participation',strategic:'Strategic',event:'Event',operational:'Operational',knowledge_share:'Knowledge Share'},
+  fill:   {people:'#DBEAFE',participation:'#D1FAE5',strategic:'#EDE9FE',event:'#FEF3C7',operational:'#F1F5F9',knowledge_share:'#E0F2FE'},
+  stroke: {people:'#3B82F6',participation:'#10B981',strategic:'#8B5CF6',event:'#F59E0B',operational:'#94A3B8',knowledge_share:'#38BDF8'},
+  txt:    {people:'#1D4ED8',participation:'#065F46',strategic:'#5B21B6',event:'#92400E',operational:'#475569',knowledge_share:'#0369A1'},
+
+  channels:[
+    {name:'#taxdome-snapshot',posts:52,avg_er:13.99,avg_reactions:55.4,avg_comments:4.5,subscribers:427},
+    {name:'#general',posts:30,avg_er:11.94,avg_reactions:50.2,avg_comments:2.2,subscribers:438},
+    {name:'#taxdome-updates',posts:27,avg_er:9.43,avg_reactions:38.4,avg_comments:2.7,subscribers:435},
+    {name:'#learning_and_development',posts:14,avg_er:4.05,avg_reactions:12.6,avg_comments:4.4,subscribers:421},
+    {name:'#ai-hub-lab',posts:147,avg_er:3.04,avg_reactions:8.0,avg_comments:3.5,subscribers:377}
+  ],
+  ct_stats:[
+    {type:'people',n:58,avg_er:15.39,median_er:13.79,desc:'Birthdays, anniversaries, onboarding, farewell letters, AI Champions. Emotional content — reactions are instinctive. Farewell letters are consistent outliers (25–27% ER).'},
+    {type:'participation',n:13,avg_er:15.80,median_er:7.52,desc:'Surveys and challenges. High avg driven by a few top performers (best: 51.94%). Median 7.52% shows a typical survey. Wide variance — heavily topic-dependent.'},
+    {type:'strategic',n:5,avg_er:13.09,median_er:14.58,desc:'Policy rollouts, org changes, leadership updates. People read carefully. n=5 is too small for firm conclusions, but the direction is strong — watch this type as volume grows.'},
+    {type:'event',n:18,avg_er:4.74,median_er:2.91,desc:'All Hands, sessions, workshops, podcasts. Low ER — people see the invite and add it to calendar without reacting. Low ER ≠ low attendance. Do not optimise for reactions here.'},
+    {type:'operational',n:28,avg_er:4.71,median_er:4.13,desc:'Payroll, processes, schedules, HR updates. Consistent low engagement — expected. People read silently. 3–5% is healthy. Below 2% warrants a format review.'},
+    {type:'knowledge_share',n:148,avg_er:3.13,median_er:2.38,desc:'Organic AI shares, digests, tips. Largest group. High comment-to-reaction ratio in #ai-hub-lab. Outliers show viral potential (best: 17.51%). Authenticity > format.'}
+  ],
+  banner:[
+    {type:'people',w:12.35,wo:24.10,nw:43,nwo:15},
+    {type:'participation',w:9.23,wo:21.43,nw:6,nwo:7},
+    {type:'event',w:6.38,wo:4.54,nw:2,nwo:16},
+    {type:'operational',w:3.23,wo:5.20,nw:7,nwo:21},
+    {type:'knowledge_share',w:2.00,wo:3.16,nw:3,nwo:145}
+  ],
+  mention:[
+    {type:'participation',w:28.82,wo:7.67,nw:5,nwo:8},
+    {type:'people',w:14.33,wo:23.10,nw:51,nwo:7},
+    {type:'event',w:4.92,wo:4.51,nw:10,nwo:8},
+    {type:'knowledge_share',w:3.77,wo:2.96,nw:31,nwo:117},
+    {type:'operational',w:4.55,wo:4.75,nw:6,nwo:22}
+  ],
+  mix:{
+    '#general':                  {people:4,participation:10,strategic:4,event:12,operational:0,knowledge_share:0},
+    '#taxdome-updates':          {people:1,participation:3,strategic:1,event:2,operational:20,knowledge_share:0},
+    '#taxdome-snapshot':         {people:52,participation:0,strategic:0,event:0,operational:0,knowledge_share:0},
+    '#learning_and_development': {people:0,participation:0,strategic:0,event:4,operational:0,knowledge_share:10},
+    '#ai-hub-lab':               {people:1,participation:0,strategic:0,event:0,operational:8,knowledge_share:138}
+  },
+  top:{
+    people:[
+      {date:'28 May',ch:'#general',author:'Edwin Gonzalez',preview:'We just hit 9,000+ members in the TaxDome Community.',er:47.95,r:207,c:3,b:false,m:false},
+      {date:'17 Apr',ch:'#taxdome-updates',author:'Oksana Beliaeva',preview:'Hi team and happy Friday! Today I wanted to share something a bit more personal.',er:40.60,r:159,c:18,b:false,m:true},
+      {date:'9 Apr',ch:'#general',author:'Yulia Pogrebenko',preview:"It's time to celebrate our Recognition Q1 2026 Award Winners!",er:34.85,r:153,c:0,b:false,m:true}
+    ],
+    participation:[
+      {date:'1 Apr',ch:'#general',author:'Ilya Radzinsky',preview:'Need 10 minutes of your time for something very important!',er:51.94,r:223,c:5,b:false,m:true},
+      {date:'10 Mar',ch:'#taxdome-updates',author:'Ekaterina Dzyuba',preview:'Monthly Location Check-in',er:30.05,r:130,c:1,b:false,m:true},
+      {date:'8 Apr',ch:'#taxdome-updates',author:'Natalia Sviderska',preview:'Monthly Location Check-in — Hi Team!',er:28.90,r:125,c:1,b:false,m:true}
+    ],
+    strategic:[
+      {date:'5 Mar',ch:'#general',author:'Victor Radzinsky',preview:'Moving to a unified OKR operating model in Q2 2026',er:20.27,r:89,c:0,b:false,m:false},
+      {date:'27 Mar',ch:'#general',author:'Ekaterina Dzyuba',preview:'TaxDome Careers Site Launch — Exciting news!',er:16.40,r:68,c:4,b:false,m:true},
+      {date:'20 Apr',ch:'#general',author:'Ilya Radzinsky',preview:'"I don\'t know how to use AI" → "I don\'t know how to use AI yet"',er:14.58,r:58,c:6,b:false,m:false}
+    ],
+    event:[
+      {date:'4 Mar',ch:'#general',author:'Ekaterina Dzyuba',preview:'Monthly All Hands Meeting Reminder — Today!',er:17.08,r:73,c:2,b:false,m:true},
+      {date:'27 Mar',ch:'#general',author:'Ekaterina Dzyuba',preview:'PSUs Deep Dive — Today at 10:00 EST',er:11.62,r:47,c:4,b:false,m:true},
+      {date:'4 May',ch:'#learning_and_development',author:'Amina Korkmaz',preview:'Product Trainer Office Hours are official now!',er:9.74,r:38,c:3,b:false,m:false}
+    ],
+    operational:[
+      {date:'1 Apr',ch:'#taxdome-updates',author:'Ekaterina Dzyuba',preview:"PSU Allocation 2025 — We're excited to share the results!",er:13.30,r:52,c:6,b:true,m:false},
+      {date:'18 Mar',ch:'#taxdome-updates',author:'Ekaterina Dzyuba',preview:'New Process: Compensation Adjustment Notice',er:13.07,r:57,c:0,b:false,m:true},
+      {date:'24 Mar',ch:'#taxdome-updates',author:'Natalya Rukavishnikova',preview:'Update for R&D and G&A — payslips are now available',er:8.49,r:37,c:0,b:false,m:false}
+    ],
+    knowledge_share:[
+      {date:'15 May',ch:'#ai-hub-lab',author:'Denis Liamin',preview:'Deck in 5 minutes instead of several hours — trained AI to build TaxDome presentations',er:17.51,r:34,c:32,b:false,m:true},
+      {date:'13 Apr',ch:'#ai-hub-lab',author:'Daryna Dieieva',preview:'Bug Reporter — a Claude skill for SL2. Writing Jira tickets manually is done.',er:13.76,r:43,c:9,b:false,m:false},
+      {date:'9 Apr',ch:'#learning_and_development',author:'Lidia Manina',preview:'Advanced LLM Context Engineering Session — recording and materials inside',er:13.03,r:27,c:28,b:false,m:true}
+    ]
+  }
+};
+
+// ── TABS ──
+function showTab(id, el) {
+  document.querySelectorAll('.sec').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  el.classList.add('active');
+}
+
+// ── CHART CONFIG ──
+Chart.defaults.font.family = 'Inter';
+Chart.defaults.font.size = 12;
+Chart.defaults.color = '#64748B';
+Chart.defaults.plugins.legend.display = false;
+const grid = {color:'#F1F5F9',drawBorder:false};
+
+// ── MONTHLY ER ──
+new Chart(document.getElementById('ch-monthly'),{
+  type:'bar',
+  data:{labels:['March','April','May'],datasets:[{
+    data:[9.62,5.22,6.60],
+    backgroundColor:['#1A3FD0','#1A3FD0','#1A3FD0'],
+    borderRadius:7,barThickness:44
+  }]},
+  options:{responsive:true,maintainAspectRatio:true,
+    plugins:{tooltip:{callbacks:{label:c=>` ${c.raw}% avg ER`}}},
+    scales:{x:{grid:{display:false}},y:{grid,ticks:{callback:v=>v+'%'},max:14}}}
+});
+
+// ── DONUT ──
+new Chart(document.getElementById('ch-donut'),{
+  type:'doughnut',
+  data:{
+    labels:['knowledge_share','people','operational','event','participation','strategic'],
+    datasets:[{
+      data:[148,58,28,18,13,5],
+      backgroundColor:['#38BDF8','#3B82F6','#94A3B8','#F59E0B','#10B981','#8B5CF6'],
+      borderWidth:2,borderColor:'#fff',hoverOffset:8
+    }]
+  },
+  options:{responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{display:true,position:'right',labels:{font:{size:11},padding:10,boxWidth:12}},
+      tooltip:{callbacks:{label:c=>` ${c.label}: ${c.raw} posts`}}}}
+});
+
+// ── CHANNEL TABLE ──
+const ctb = document.getElementById('ch-table');
+ctb.innerHTML = D.channels.map(c=>{
+  const w = Math.round(c.avg_er/15*110);
+  return `<tr>
+    <td><strong>${c.name}</strong></td><td>${c.posts}</td><td>${c.subscribers}</td>
+    <td><div class="erb"><div class="erb-b" style="width:${w}px;background:#1A3FD0"></div><span class="erb-v">${c.avg_er}%</span></div></td>
+    <td>${c.avg_reactions}</td><td>${c.avg_comments}</td>
+  </tr>`;
+}).join('');
+
+// ── MIX CHART ──
+const chNames = Object.keys(D.mix);
+new Chart(document.getElementById('ch-mix'),{
+  type:'bar',
+  data:{labels:chNames,
+    datasets:D.ct.map(ct=>({
+      label:ct,data:chNames.map(ch=>D.mix[ch][ct]),
+      backgroundColor:D.fill[ct],borderColor:D.stroke[ct],borderWidth:1.5,
+      borderRadius:3,borderSkipped:false
+    }))
+  },
+  options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',
+    plugins:{legend:{display:true,position:'bottom',labels:{font:{size:11},padding:8,boxWidth:12}}},
+    scales:{x:{stacked:true,grid},y:{stacked:true,grid:{display:false}}}}
+});
+
+// ── CH MONTH POSTS ──
+const chMonthData = {
+  '#general':[10,11,9],'#taxdome-updates':[7,10,10],
+  '#taxdome-snapshot':[14,20,18],'#learning_and_development':[4,4,6],'#ai-hub-lab':[40,74,33]
+};
+new Chart(document.getElementById('ch-monthposts'),{
+  type:'bar',
+  data:{labels:['March','April','May'],
+    datasets:Object.entries(chMonthData).map(([ch,data],i)=>({
+      label:ch,data,
+      backgroundColor:['#1A3FD0','#10B981','#8B5CF6','#F59E0B','#38BDF8'][i],
+      borderRadius:5
+    }))
+  },
+  options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:true,position:'bottom',labels:{font:{size:11},padding:8,boxWidth:12}}},
+    scales:{x:{grid:{display:false}},y:{grid}}}
+});
+
+// ── CT BAR ──
+new Chart(document.getElementById('ch-ctbar'),{
+  type:'bar',
+  data:{
+    labels:D.ct.map(t=>D.ctLabel[t]),
+    datasets:[
+      {label:'Avg ER',data:D.ct_stats.map(s=>s.avg_er),
+        backgroundColor:D.ct.map(t=>D.fill[t]),
+        borderColor:D.ct.map(t=>D.stroke[t]),borderWidth:1.5,
+        borderRadius:7,barThickness:38},
+      {label:'Median ER',data:D.ct_stats.map(s=>s.median_er),
+        backgroundColor:'transparent',
+        borderColor:D.ct.map(t=>D.stroke[t]),
+        borderWidth:2,type:'bar',borderRadius:7,barThickness:14}
+    ]
+  },
+  options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:true,position:'top',labels:{font:{size:12},padding:16,boxWidth:12}},
+      tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${c.raw}%`}}},
+    scales:{x:{grid:{display:false}},y:{grid,ticks:{callback:v=>v+'%'},max:22}}}
+});
+
+// ── CT CARDS ──
+const ctCards = document.getElementById('ct-cards');
+ctCards.innerHTML = D.ct_stats.map(s=>`
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">
+      <span class="tag tag-${s.type}">${s.type}</span>
+      <span style="font-size:11px;color:var(--muted)">n=${s.n}</span>
+    </div>
+    <div style="font-size:26px;font-weight:800;color:${D.txt[s.type]};line-height:1">${s.avg_er}%</div>
+    <div style="font-size:11px;color:var(--muted);margin:4px 0 10px">avg ER · median ${s.median_er}%</div>
+    <div style="font-size:12px;color:var(--muted);line-height:1.65">${s.desc}</div>
+  </div>`).join('');
+
+// ── COMPARISON BARS ──
+function renderCmp(containerId, data, accentKey, maxVal) {
+  const el = document.getElementById(containerId);
+  el.innerHTML = data.map(d=>{
+    const c = D.stroke[d.type];
+    const wPx = Math.round(d.w/maxVal*160);
+    const woPx = Math.round(d.wo/maxVal*160);
+    return `<div class="cmp-row">
+      <div class="cmp-lbl"><span class="tag tag-${d.type}" style="font-size:10px">${d.type}</span></div>
+      <div class="cmp-bars">
+        <div class="cmp-bar-r">
+          <div class="cmp-fill" style="width:${wPx}px;background:${c}"></div>
+          <span class="cmp-val" style="color:${c}">${d.w}% <span class="cmp-n">(n=${d.nw??d.n_with})</span></span>
+        </div>
+        <div class="cmp-bar-r">
+          <div class="cmp-fill" style="width:${woPx}px;background:#CBD5E1"></div>
+          <span class="cmp-val" style="color:#94A3B8">${d.wo}% <span class="cmp-n">(n=${d.nwo??d.n_without})</span></span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+renderCmp('banner-cmp', D.banner.map(d=>({...d,nw:d.nw??d.n_with,nwo:d.nwo??d.n_without})), 'stroke', 26);
+renderCmp('mention-cmp', D.mention.map(d=>({...d,nw:d.nw??d.n_with,nwo:d.nwo??d.n_without})), 'stroke', 32);
+
+// ── POST HIGHLIGHTS ──
+let activeCt = 'people';
+const filters = document.getElementById('ct-filters');
+const phContent = document.getElementById('ph-content');
+
+filters.innerHTML = D.ct.map(ct=>`
+  <div class="ctf tag-${ct} ${ct===activeCt?'active':''}"
+    style="background:${D.fill[ct]};color:${D.txt[ct]}"
+    onclick="setHighlight('${ct}',this)">${D.ctLabel[ct]}</div>
+`).join('');
+
+function setHighlight(ct, el) {
+  activeCt = ct;
+  document.querySelectorAll('.ctf').forEach(f=>f.classList.remove('active'));
+  el.classList.add('active');
+  renderHighlights();
+}
+
+function renderHighlights() {
+  const posts = D.top[activeCt];
+  const color = D.stroke[activeCt];
+  const txtColor = D.txt[activeCt];
+  phContent.innerHTML = `<div class="ph-grid">${posts.map((p,i)=>`
+    <div class="ph-card" style="border-left:3px solid ${color}">
+      <div class="ph-er">
+        <div class="erv" style="color:${txtColor}">${p.er}%</div>
+        <div class="erl">ER</div>
+      </div>
+      <div class="ph-body">
+        <div class="ph-preview">${p.preview}</div>
+        <div class="ph-meta">
+          <span>${p.date}</span>
+          <span style="background:var(--bg);padding:2px 7px;border-radius:10px;border:1px solid var(--border)">${p.ch}</span>
+          <span>${p.author}</span>
+          <span class="ph-badge">👍 ${p.r}</span>
+          <span class="ph-badge">💬 ${p.c}</span>
+          ${p.b?'<span class="ph-badge">🖼 banner</span>':''}
+          ${p.m?'<span class="ph-badge">📢 mention</span>':''}
+        </div>
+      </div>
+    </div>`).join('')}</div>`;
+}
+renderHighlights();
+
+// ── TREND ──
+new Chart(document.getElementById('ch-trend'),{
+  type:'line',
+  data:{labels:['March','April','May'],datasets:[
+    {label:'people',data:[14.73,14.47,17.49],borderColor:'#3B82F6',tension:.4,borderWidth:2.5,pointRadius:5,fill:false},
+    {label:'participation',data:[28.44,13.18,14.95],borderColor:'#10B981',tension:.4,borderWidth:2.5,pointRadius:5,fill:false},
+    {label:'event',data:[8.82,2.87,3.31],borderColor:'#F59E0B',tension:.4,borderWidth:2,pointRadius:4,fill:false},
+    {label:'operational',data:[6.12,5.00,3.18],borderColor:'#94A3B8',tension:.4,borderWidth:2,pointRadius:4,fill:false},
+    {label:'knowledge_share',data:[3.22,2.90,3.56],borderColor:'#38BDF8',tension:.4,borderWidth:2,pointRadius:4,fill:false}
+  ]},
+  options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:true,position:'bottom',labels:{font:{size:11},padding:12,boxWidth:12}},
+      tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${c.raw}%`}}},
+    scales:{x:{grid:{display:false}},y:{grid,ticks:{callback:v=>v+'%'},max:32}}}
+});
+</script>
+</body>
+</html>
